@@ -15,7 +15,7 @@ Vario --BLE NUS ($LK8EX1)--> iPhone (ParaWatch) --WCSession--> Apple Watch
 
 **Bluetooth alongside FlyGaggle:** iOS keeps one link to each peripheral and shares it between apps. ParaWatch first checks `retrieveConnectedPeripherals` and reuses the link FlyGaggle already has, so it doesn't use up the vario's second client slot.
 
-**Wi-Fi caveat:** when the phone joins the vario's access point, it usually has no internet on Wi-Fi, and FlyGaggle needs internet. iOS normally keeps mobile data going for internet traffic, but test this. Bluetooth is the safer choice in flight.
+**Bluetooth is the primary source.** It is the default and the recommended mode in flight. Wi-Fi polling is kept only as a fallback and for bench testing. FlyGaggle uses mobile data for its internet traffic, so neither mode gets in its way.
 
 ## Build (needs a Mac)
 1. Run `brew install xcodegen`.

@@ -5,7 +5,7 @@ import WatchConnectivity
 @MainActor
 final class FlightModel: NSObject, ObservableObject, WCSessionDelegate {
     enum Mode: String, CaseIterable, Identifiable {
-        case ble = "Bluetooth", wifi = "Wi-Fi"
+        case ble = "Bluetooth", wifi = "Wi-Fi (fallback)"   // BLE is primary; Wi-Fi only for testing/fallback
         var id: String { rawValue }
     }
 
