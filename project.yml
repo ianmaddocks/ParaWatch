@@ -1,0 +1,35 @@
+# Generate the Xcode project on a Mac:  brew install xcodegen && cd ios-watch && xcodegen
+name: ParaWatch
+options:
+  bundleIdPrefix: com.example.parawatch   # change to your own prefix / team
+  deploymentTarget:
+    iOS: "17.0"
+    watchOS: "10.0"
+targets:
+  ParaWatch:
+    type: application
+    platform: iOS
+    sources: [iOS, Shared]
+    dependencies:
+      - target: ParaWatchWatch
+    info:
+      path: iOS/Info.plist
+      properties:
+        CFBundleDisplayName: ParaWatch
+        UILaunchScreen: {}
+        UIBackgroundModes: [bluetooth-central]
+        NSBluetoothAlwaysUsageDescription: Reads height and climb from your vario.
+        NSLocalNetworkUsageDescription: Reads height from your vario over its Wi-Fi.
+        NSBonjourServices: [_http._tcp]
+        NSAppTransportSecurity:
+          NSAllowsLocalNetworking: true
+  ParaWatchWatch:
+    type: application
+    platform: watchOS
+    sources: [Watch, Shared]
+    info:
+      path: Watch/Info.plist
+      properties:
+        CFBundleDisplayName: ParaWatch
+        WKApplication: true
+        WKCompanionAppBundleIdentifier: com.example.parawatch.ParaWatch
