@@ -14,6 +14,7 @@ targets:
   ParaWatch:
     type: application
     platform: watchOS
+    scheme: {}
     sources: [Sources, Resources]
     settings:
       base:

@@ -1,5 +1,5 @@
 // Logic tests, no Xcode project needed:
-//   swiftc Sources/WatchPacket.swift Sources/ClimbAlert.swift Tests/main.swift -o /tmp/pwtest && /tmp/pwtest
+//   sh run_tests.sh
 import Foundation
 
 var failures = 0
@@ -10,18 +10,7 @@ func check(_ ok: Bool, _ name: String) {
 
 // flags: 1 baro ok, 2 AGL ok, 4 flying
 func packet(seq: Int, agl: Double = 10, climb: Double = 0.5, time: Int = 300, flags: UInt8 = 7) -> WatchPacket {
-    var b = [UInt8](repeating: 0, count: 20)
-    func put(_ i: Int, _ v: Int) {
-        b[i] = UInt8(truncatingIfNeeded: v)
-        b[i + 1] = UInt8(truncatingIfNeeded: v >> 8)
-    }
-    b[0] = 1
-    b[1] = flags
-    b[2] = UInt8(truncatingIfNeeded: seq)
-    put(4, Int((agl * 10).rounded()))
-    put(6, Int((climb * 100).rounded()))
-    put(8, time)
-    return WatchPacket(Data(b))!
+    WatchPacket(WatchPacket.encode(flags: flags, seq: seq, aglM: agl, climbMs: climb, flightTimeS: time))!
 }
 
 /// Number of buzzes for readings `step` seconds apart.
@@ -52,6 +41,43 @@ check(buzzes(run(10, time: 120)) == 0, "first two minutes")
 check(buzzes(run(10, flags: 3)) == 0, "not flying")
 check(buzzes(run(10, flags: 5)) == 0, "ground height unknown")
 check(buzzes([packet(seq: 0, agl: 2), packet(seq: 1, agl: 12)]) == 0, "height jump ignored")
+
+// The same bytes are checked against the firmware's packing (vario project, test/host/watch_packet_test.cpp).
+let golden = Data([0x01, 0x1f, 0x07, 0x55, 0xe7, 0xff, 0x7d, 0x00, 0x58, 0x02,
+                   0x0e, 0x01, 0x26, 0x02, 0xd2, 0x04, 0x5a, 0x00, 0x02, 0x00])
+let g = WatchPacket(golden)!
+check(g.seq == 7 && g.batteryPct == 85 && g.aglM == -2.5 && g.climbMs == 1.25 && g.flightTimeS == 600, "golden: height side")
+check(g.windFromDeg == 270 && g.windMs == 5.5 && g.groundSpeedMs == 12.34 && g.trackDeg == 90 && g.varioMode == 2, "golden: wind side")
+check(g.baroOk && g.aglOk && g.flying && g.windOk && g.speedOk, "golden: flags")
+check(WatchPacket.encode(flags: 31, seq: 7, battery: 85, aglM: -2.5, climbMs: 1.25, flightTimeS: 600, windFromDeg: 270,
+                         windMs: 5.5, groundSpeedMs: 12.34, trackDeg: 90, varioMode: 2) == golden, "watch encoder matches golden")
+var wrongVersion = golden
+wrongVersion[0] = 2
+check(WatchPacket(wrongVersion) == nil, "rejects another version")
+
+check(buzzes(run(2, climb: 0.3)) == 1, "exactly the threshold buzzes")
+check(buzzes(run(2, agl: 15.2)) == 1 && buzzes(run(2, agl: 15.3)) == 0, "50 ft boundary")
+check(buzzes(run(2, time: 121)) == 1, "armed just after two minutes")
+check(buzzes((250..<262).map { packet(seq: $0) }) == 3, "sequence number wrapping is harmless")
+
+// The demo flight through the real alert logic.
+var demoAlert = ClimbAlert()
+var demoBuzzes: [Double] = []
+for i in 0..<DemoFlight.steps {
+    let t = Double(i) * DemoFlight.step
+    if demoAlert.update(DemoFlight.packet(step: i)!, time: t) { demoBuzzes.append(t) }
+}
+check(demoBuzzes.count == 4 && demoBuzzes.allSatisfy { $0 > 12 && $0 < 16 }, "demo buzzes 4 times, while rising low: \(demoBuzzes)")
+check(DemoFlight.packet(step: DemoFlight.steps) == nil, "demo ends")
+
+var link = LinkMonitor()
+check(!link.check(time: 100) && !link.fresh, "no warning before any data")
+link.received(flying: true, time: 100)
+check(!link.check(time: 101.9) && link.fresh, "still fresh within 2 s")
+check(link.check(time: 102.1) && !link.fresh, "warns when data stops in flight")
+check(!link.check(time: 110), "warns only once")
+link.received(flying: false, time: 120)
+check(!link.check(time: 130) && !link.fresh, "no warning on the ground, but stale")
 
 print(failures == 0 ? "ALL PASSED" : "\(failures) FAILED")
 exit(failures == 0 ? 0 : 1)

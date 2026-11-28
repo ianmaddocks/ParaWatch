@@ -14,6 +14,31 @@ struct WatchPacket: Equatable {
     var trackDeg: Double
     var varioMode: Int          // 0 off, 1 auto, 2 on
 
+    /// The firmware's packing, for the demo flight and the tests.
+    static func encode(flags: UInt8, seq: Int = 0, battery: Int = 0, aglM: Double = 0, climbMs: Double = 0,
+                       flightTimeS: Int = 0, windFromDeg: Double = 0, windMs: Double = 0,
+                       groundSpeedMs: Double = 0, trackDeg: Double = 0, varioMode: Int = 1) -> Data {
+        var b = [UInt8](repeating: 0, count: 20)
+        func put(_ i: Int, _ v: Double) {
+            let n = Int(v.rounded())
+            b[i] = UInt8(truncatingIfNeeded: n)
+            b[i + 1] = UInt8(truncatingIfNeeded: n >> 8)
+        }
+        b[0] = 1
+        b[1] = flags
+        b[2] = UInt8(truncatingIfNeeded: seq)
+        b[3] = UInt8(truncatingIfNeeded: battery)
+        put(4, aglM * 10)
+        put(6, climbMs * 100)
+        put(8, Double(flightTimeS))
+        put(10, windFromDeg)
+        put(12, windMs * 100)
+        put(14, groundSpeedMs * 100)
+        put(16, trackDeg)
+        b[18] = UInt8(truncatingIfNeeded: varioMode)
+        return Data(b)
+    }
+
     init?(_ data: Data) {
         let b = [UInt8](data)
         guard b.count == 20, b[0] == 1 else { return nil }

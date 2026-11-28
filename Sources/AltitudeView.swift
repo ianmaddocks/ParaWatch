@@ -24,11 +24,12 @@ struct AltitudeView: View {
     }
 
     private var height: String {
-        guard let p = model.packet, p.aglOk else { return "--" }
+        guard model.fresh, let p = model.packet, p.aglOk else { return "--" }
         return String(format: "%.0f", model.useFeet ? p.aglM / 0.3048 : p.aglM)
     }
 
     private var footer: String {
+        if model.demoRunning { return "DEMO - not real" }
         if !model.fresh { return link.status == "Connected" ? "No data" : link.status }
         if !workout.running { return "No session" }
         if model.armed { return "ALERT ARMED" }
@@ -36,7 +37,7 @@ struct AltitudeView: View {
     }
 
     private var footerColour: Color {
-        if !model.fresh || !workout.running || !model.hapticsOn { return .orange }
+        if model.demoRunning || !model.fresh || !workout.running || !model.hapticsOn { return .orange }
         return model.armed ? .yellow : .secondary
     }
 }

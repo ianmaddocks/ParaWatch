@@ -1,3 +1,4 @@
+import Combine
 import CoreBluetooth
 import Foundation
 
@@ -15,6 +16,7 @@ final class VarioLink: NSObject, ObservableObject, CBCentralManagerDelegate, CBP
     private var central: CBCentralManager!
     private var vario: CBPeripheral?
     private var command: CBCharacteristic?
+    private var notAVario = Set<UUID>()     // other serial gadgets that advertise the same UART service
 
     override init() {
         super.init()
@@ -36,7 +38,9 @@ final class VarioLink: NSObject, ObservableObject, CBCentralManagerDelegate, CBP
 
     func centralManagerDidUpdateState(_ c: CBCentralManager) {
         switch c.state {
-        case .poweredOn: scan()
+        case .poweredOn:
+            notAVario.removeAll()
+            scan()
         case .unauthorized: status = "Allow Bluetooth in Settings"
         default: status = "Bluetooth off"
         }
@@ -44,6 +48,7 @@ final class VarioLink: NSObject, ObservableObject, CBCentralManagerDelegate, CBP
 
     func centralManager(_ c: CBCentralManager, didDiscover p: CBPeripheral,
                         advertisementData: [String: Any], rssi: NSNumber) {
+        guard !notAVario.contains(p.identifier) else { return }
         c.stopScan()
         vario = p
         p.delegate = self
@@ -60,13 +65,24 @@ final class VarioLink: NSObject, ObservableObject, CBCentralManagerDelegate, CBP
 
     func centralManager(_ c: CBCentralManager, didDisconnectPeripheral p: CBPeripheral, error: Error?) {
         command = nil
-        status = "Link lost"
-        c.connect(p)        // stays pending until the vario is back
+        if notAVario.contains(p.identifier) {
+            scan()
+            status = "Update vario firmware?"
+        } else {
+            status = "Link lost"
+            c.connect(p)        // stays pending until the vario is back
+        }
     }
 
     func peripheral(_ p: CBPeripheral, didDiscoverServices error: Error?) {
+        if error != nil {
+            central.cancelPeripheralConnection(p)      // reconnects through didDisconnect
+            return
+        }
         guard let s = p.services?.first(where: { $0.uuid == Self.service }) else {
-            status = "Update vario firmware"
+            // Not a vario, or old firmware: let go and look for another.
+            notAVario.insert(p.identifier)
+            central.cancelPeripheralConnection(p)
             return
         }
         p.discoverCharacteristics([Self.dataChar, Self.commandChar], for: s)

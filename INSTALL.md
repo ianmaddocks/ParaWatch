@@ -1,11 +1,7 @@
 # Install ParaWatch
 
 ## 0. Before you start
-**On the Windows PC:** update the vario firmware so it has the watch service. Join the PC to the vario (or the shared network), then in the vario project run:
-
-```bash
-pio run -e release -t upload
-```
+**Update the vario** to v1.20.0 or later: on its page, **Logs & system > Check for updates > Install update**.
 
 **Bring to the Mac:**
 - A Mac running **macOS Tahoe 26.6 or later** (needed by Xcode 27). With an older macOS, use the newest Xcode it supports, provided that covers your watch's watchOS version.
@@ -36,14 +32,14 @@ gh repo clone ianmaddocks/ParaWatch
 5. Test the alert logic, then create the Xcode project:
 
 ```bash
-cd ParaWatch && swiftc Sources/WatchPacket.swift Sources/ClimbAlert.swift Tests/main.swift -o /tmp/pwtest && /tmp/pwtest
+cd ParaWatch && sh run_tests.sh
 ```
 
 ```bash
 xcodegen && open ParaWatch.xcodeproj
 ```
 
-The test should end `ALL PASSED`.
+The test should end `ALL PASSED`. Now try it on a watch simulator: see [TESTING.md](TESTING.md), steps 2 and 3.
 
 ## 2. Prepare iPhone and watch
 1. Connect the iPhone to the Mac and tap **Trust**.
@@ -70,7 +66,7 @@ If signing fails with a message about **HealthKit**, a free account is not enoug
 1. Power the vario. The watch should show **Connected**; height and climb appear.
 2. Screen 3: **Test buzz** should tap your wrist. **Vario audio** off and on: the vario says so.
 3. Lower your wrist for a few minutes, raise it: the reading is still live.
-4. The climb alert cannot be tried on the ground: it needs 2 minutes of flight. The logic is covered by the test in step 1.5.
+4. To feel the climb alert on the ground use **Demo flight** on screen 3, or the bench flight in [TESTING.md](TESTING.md).
 
 **First flights:** treat it as a trial. Note false and missed buzzes and adjust **Climb trigger**.
 
@@ -97,4 +93,4 @@ The project from `xcodegen` may be rejected on upload, because App Store Connect
 | "Bundle identifier is not available" | Change `PRODUCT_BUNDLE_IDENTIFIER` in `project.yml`, run `xcodegen` again |
 | Compile error | The code has not been compiled yet: copy the error text to Claude |
 | "Searching" never ends | Vario on? Only two Bluetooth devices can connect at once |
-| "Update vario firmware" | Do step 0. If already done, turn watch Bluetooth off and on |
+| "Update vario firmware?" | Do step 0. If already done, turn watch Bluetooth off and on |

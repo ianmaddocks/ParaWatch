@@ -1,0 +1,18 @@
+# Compiles the watch app and runs the logic tests on a GitHub Mac.
+name: build
+on: [push, workflow_dispatch]
+jobs:
+  watch:
+    runs-on: macos-26
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Logic tests
+        run: sh run_tests.sh
+      - name: Tools self-test
+        run: python3 Tools/ble_check.py --selftest
+      - name: Build for the watch simulator
+        run: |
+          brew install xcodegen
+          xcodegen
+          xcodebuild -project ParaWatch.xcodeproj -scheme ParaWatch -destination 'generic/platform=watchOS Simulator' CODE_SIGNING_ALLOWED=NO build

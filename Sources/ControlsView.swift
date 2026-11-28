@@ -3,18 +3,14 @@ import SwiftUI
 struct ControlsView: View {
     @ObservedObject var model: FlightModel
     @ObservedObject var workout: WorkoutKeeper
-    @AppStorage("lastAudibleMode") private var lastAudibleMode = 1
 
     var body: some View {
         List {
             // Shows what the vario reports, so it only moves once the vario has really changed.
             Toggle("Vario audio", isOn: Binding(
                 get: { (model.packet?.varioMode ?? 0) != 0 },
-                set: { on in
-                    if let mode = model.packet?.varioMode, mode != 0 { lastAudibleMode = mode }
-                    model.link.setVarioMode(on ? lastAudibleMode : 0)
-                }))
-                .disabled(!model.fresh)
+                set: { model.setVarioAudio($0) }))
+                .disabled(!model.fresh || model.demoRunning)
             Toggle("Haptics", isOn: $model.hapticsOn)
 
             Picker("Climb trigger", selection: $model.thresholdMs) {
@@ -25,6 +21,9 @@ struct ControlsView: View {
             }
             Toggle("Height in feet", isOn: $model.useFeet)
             Button("Test buzz") { model.testBuzz() }
+            Button(model.demoRunning ? "Stop demo" : "Demo flight (20 s)") {
+                if model.demoRunning { model.stopDemo() } else { model.startDemo() }
+            }
             Button(workout.running ? "End session" : "Start session") {
                 if workout.running { workout.stop() } else { workout.start() }
             }

@@ -41,3 +41,24 @@ struct ClimbAlert {
         return true
     }
 }
+
+/// Silence must not look like "no climb": notices when the data stops, and says once whether to warn.
+struct LinkMonitor {
+    static let staleS = 2.0
+    private(set) var fresh = false
+    private var lastAt: TimeInterval = 0
+    private var wasFlying = false
+
+    mutating func received(flying: Bool, time: TimeInterval) {
+        fresh = true
+        lastAt = time
+        wasFlying = flying
+    }
+
+    /// Call regularly. True once, when the data has just stopped in flight.
+    mutating func check(time: TimeInterval) -> Bool {
+        guard fresh, time - lastAt > Self.staleS else { return false }
+        fresh = false
+        return wasFlying
+    }
+}

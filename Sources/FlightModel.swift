@@ -1,3 +1,4 @@
+import Combine
 import Foundation
 import WatchKit
 
@@ -5,6 +6,7 @@ import WatchKit
 final class FlightModel: ObservableObject {
     @Published private(set) var packet: WatchPacket?
     @Published private(set) var fresh = false
+    @Published private(set) var demoRunning = false
 
     @Published var hapticsOn: Bool { didSet { save(hapticsOn, "haptics") } }
     @Published var useFeet: Bool { didSet { save(useFeet, "feet") } }
@@ -15,11 +17,10 @@ final class FlightModel: ObservableObject {
     let workout = WorkoutKeeper()
 
     private var alert = ClimbAlert()
-    private var lastPacketAt: TimeInterval = 0
-    private var warnedLost = true
+    private var monitor = LinkMonitor()
     private var timer: Timer?
-
-    private static let staleS = 2.0
+    private var demoTimer: Timer?
+    private var lastAudibleMode = 1
     private var now: TimeInterval { ProcessInfo.processInfo.systemUptime }
 
     init() {
@@ -30,8 +31,9 @@ final class FlightModel: ObservableObject {
         thresholdMs = d.double(forKey: "threshold")
         ceilingFt = d.integer(forKey: "ceiling")
         apply()
-        link.onPacket = { [weak self] in self?.receive($0) }
-        timer = Timer.scheduledTimer(withTimeInterval: 0.5, repeats: true) { [weak self] _ in self?.checkStale() }
+        lastAudibleMode = d.object(forKey: "lastAudibleMode") as? Int ?? 1
+        link.onPacket = { [weak self] in self?.receiveFromVario($0) }
+        timer = repeating(0.5) { [weak self] in self?.checkStale() }
     }
 
     var armed: Bool {
@@ -41,6 +43,69 @@ final class FlightModel: ObservableObject {
 
     func testBuzz() { WKInterfaceDevice.current().play(.notification) }
 
+    /// Off mutes the vario; on puts back the mode (auto or on) it last had.
+    func setVarioAudio(_ on: Bool) { link.setVarioMode(on ? lastAudibleMode : 0) }
+
+    // MARK: Demo flight (DemoFlight.swift): the real alert logic and haptics, fed with made-up readings.
+
+    func startDemo() {
+        guard !demoRunning, !(fresh && packet?.flying == true) else { return }
+        resetReadings()
+        demoRunning = true
+        var step = 0
+        demoTimer = repeating(DemoFlight.step) { [weak self] in
+            guard let self else { return }
+            guard let p = DemoFlight.packet(step: step) else { return self.stopDemo() }
+            step += 1
+            self.receive(p)
+        }
+    }
+
+    func stopDemo() {
+        guard demoRunning else { return }
+        demoTimer?.invalidate()
+        demoTimer = nil
+        demoRunning = false
+        resetReadings()
+    }
+
+    private func resetReadings() {
+        alert = ClimbAlert()
+        apply()
+        monitor = LinkMonitor()
+        packet = nil
+        fresh = false
+    }
+
+    // MARK: Readings
+
+    private func receiveFromVario(_ p: WatchPacket) {
+        if demoRunning {
+            guard p.flying else { return }
+            stopDemo()          // a real flight always wins
+        }
+        if p.varioMode != 0, p.varioMode != lastAudibleMode {
+            lastAudibleMode = p.varioMode
+            save(p.varioMode, "lastAudibleMode")
+        }
+        receive(p)
+    }
+
+    private func receive(_ p: WatchPacket) {
+        let time = now
+        packet = p
+        fresh = true
+        monitor.received(flying: p.flying, time: time)
+        if alert.update(p, time: time), hapticsOn { WKInterfaceDevice.current().play(.notification) }
+    }
+
+    private func checkStale() {
+        guard !demoRunning else { return }
+        let warn = monitor.check(time: now)
+        if fresh != monitor.fresh { fresh = monitor.fresh }
+        if warn, hapticsOn { WKInterfaceDevice.current().play(.failure) }
+    }
+
     private func apply() {
         alert.settings.thresholdMs = thresholdMs
         alert.settings.ceilingM = Double(ceilingFt) * 0.3048
@@ -48,21 +113,10 @@ final class FlightModel: ObservableObject {
 
     private func save(_ value: Any, _ key: String) { UserDefaults.standard.set(value, forKey: key) }
 
-    private func receive(_ p: WatchPacket) {
-        packet = p
-        fresh = true
-        lastPacketAt = now
-        warnedLost = false
-        if alert.update(p, time: lastPacketAt), hapticsOn { WKInterfaceDevice.current().play(.notification) }
-    }
-
-    /// Silence must not look like "no climb": say so once if the data stops in flight.
-    private func checkStale() {
-        guard fresh, now - lastPacketAt > Self.staleS else { return }
-        fresh = false
-        if hapticsOn, !warnedLost, packet?.flying == true {
-            warnedLost = true
-            WKInterfaceDevice.current().play(.failure)
-        }
+    /// Keeps firing while a list is being scrolled.
+    private func repeating(_ interval: TimeInterval, _ work: @escaping () -> Void) -> Timer {
+        let t = Timer(timeInterval: interval, repeats: true) { _ in work() }
+        RunLoop.main.add(t, forMode: .common)
+        return t
     }
 }

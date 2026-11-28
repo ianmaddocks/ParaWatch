@@ -2,7 +2,7 @@
 
 A standalone Apple Watch app for the ParaVario flight computer. It connects to the vario over Bluetooth; no iPhone app is involved.
 
-**To build and install it, follow [INSTALL.md](INSTALL.md).**
+**To build and install it, follow [INSTALL.md](INSTALL.md); to test it, [TESTING.md](TESTING.md).**
 
 ## Screens (swipe left)
 1. **Height above ground**, with climb. "ALERT ARMED" shows when a climb will buzz.
