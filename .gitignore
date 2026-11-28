@@ -1,5 +1,6 @@
 xcuserdata/
 *.xcodeproj/
+Generated/
 DerivedData/
 .DS_Store
 build/

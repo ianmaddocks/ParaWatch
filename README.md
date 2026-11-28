@@ -1,31 +1,36 @@
-# ParaWatch: vario height on Apple Watch (skeleton)
+# ParaWatch
 
-An iPhone app reads the vario and sends height and climb on to a watchOS app over WatchConnectivity.
+A standalone Apple Watch app for the ParaVario flight computer. It connects to the vario over Bluetooth; no iPhone app is involved.
 
-```
-Vario --BLE NUS ($LK8EX1)--> iPhone (ParaWatch) --WCSession--> Apple Watch
-     \--Wi-Fi GET /api/status--/        ^ FlyGaggle shares the same BLE link
-```
+**To build and install it, follow [INSTALL.md](INSTALL.md).**
 
-## Data sources
-| Mode | Where it comes from | Height shown |
-|---|---|---|
-| Bluetooth | NUS TX `6E400003-…`, `$LK8EX1` baro altitude, climb in cm/s, battery (`src/comms/BleFeed.cpp`) | MSL minus a zero taken on connect, or when you tap **Zero height here** |
-| Wi-Fi | `GET http://192.168.4.1/api/status` (or `paravario.local`), fields `agl`, `altMsl`, `vario` (`src/comms/WebUi.cpp`) | the vario's own AGL |
+## Screens (swipe left)
+1. **Height above ground**, with climb. "ALERT ARMED" shows when a climb will buzz.
+2. **Wind** speed and direction, and **ground speed**.
+3. **Switches:** vario audio, haptics, climb trigger, alert height, feet or metres, test buzz, end session.
 
-**Bluetooth alongside FlyGaggle:** iOS keeps one link to each peripheral and shares it between apps. ParaWatch first checks `retrieveConnectedPeripherals` and reuses the link FlyGaggle already has, so it doesn't use up the vario's second client slot.
+## Climb alert
+Buzzes when all of these are true:
+- the vario says you are flying, and have been for more than 2 minutes
+- height is below 50 ft (adjustable)
+- two readings in a row show a climb of at least 0.3 m/s (adjustable)
 
-**Bluetooth is the primary source.** It is the default and the recommended mode in flight. Wi-Fi polling is kept only as a fallback and for bench testing. FlyGaggle uses mobile data for its internet traffic, so neither mode gets in its way.
+It repeats once a second while the climb lasts. A different (failure) buzz means the data stopped in flight, so **alerts are off until it returns**.
 
-## Build (needs a Mac)
-1. Run `brew install xcodegen`.
-2. Run `cd ios-watch && xcodegen`, then open `ParaWatch.xcodeproj`.
-3. Set your Team and replace `com.example.parawatch` in `project.yml`.
-4. Run on a real iPhone with a paired watch. The simulator has no Bluetooth.
+## Know before flying
+- **This is an aid, not a safety system.** Do not rely on silence.
+- **Height is above take-off** (or above your manually set landing zone), not above the terrain under you. Over higher or lower ground it is wrong by the difference, and so is the alert height.
+- Your own landing flare is a climb and may buzz.
+- The trigger level has not been tuned in flight. Turbulence, prop wash or hand movement of the vario may cause false buzzes at 0.3 m/s.
+- Wind shows `--` until the vario has estimated it. Ground speed shows `--` without a good GPS fix.
+- The watch takes one of the vario's two Bluetooth places; FlyGaggle takes the other.
 
-## Next steps / TODO
-- Pick a vario by name when more than one is nearby.
-- Fall back to `$GPGGA` altitude on a vario with no barometer.
-- Send AGL over BLE. One option is a new sentence in `BleFeed::sendVario`, so Bluetooth mode shows true AGL.
-- Keep the watch screen on in flight with `WKExtendedRuntimeSession` or a workout session, and add a complication.
-- Pick units (m/ft) and add haptics for height alerts.
+## Needs
+Vario firmware with the watch service (`src/comms/WatchPacket.h`). Setting: Bluetooth > Watch data rate (default 5 Hz).
+
+| Characteristic | Use |
+|---|---|
+| `7A1E0002-5D3B-4C8E-9F21-6B0A2D9C4E10` | notify, 20-byte packet |
+| `7A1E0003-5D3B-4C8E-9F21-6B0A2D9C4E10` | write `01 mode` (0 off, 1 auto, 2 on) |
+
+The write is not authenticated: anyone in Bluetooth range could switch the vario beeps.
