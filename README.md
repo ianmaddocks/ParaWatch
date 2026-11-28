@@ -6,7 +6,7 @@ A standalone Apple Watch app for the ParaVario flight computer. It connects to t
 
 ## Screens (swipe left)
 1. **Height above ground**, with climb. "ALERT ARMED" shows when a climb will buzz.
-2. **Wind** speed and direction, and **ground speed**.
+2. **Wind sock** relative to your direction of travel (up), with wind speed and **ground speed**. The sock streams downwind: pointing down the screen is a headwind. It needs at least 1.5 m/s ground speed.
 3. **Switches:** vario audio, haptics, climb trigger, alert height, feet or metres, test buzz, end session.
 
 ## Climb alert
@@ -22,6 +22,7 @@ It repeats once a second while the climb lasts. A different (failure) buzz means
 - **Height is above take-off** (or above your manually set landing zone), not above the terrain under you. Over higher or lower ground it is wrong by the difference, and so is the alert height.
 - Your own landing flare is a climb and may buzz.
 - The trigger level has not been tuned in flight. Turbulence, prop wash or hand movement of the vario may cause false buzzes at 0.3 m/s.
+- The sock is relative to your **track over the ground**, not where you are facing. In a crosswind you crab, so the two differ.
 - Wind shows `--` until the vario has estimated it. Ground speed shows `--` without a good GPS fix.
 - The watch takes one of the vario's two Bluetooth places; FlyGaggle takes the other.
 

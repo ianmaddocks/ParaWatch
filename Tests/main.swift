@@ -79,5 +79,19 @@ check(!link.check(time: 110), "warns only once")
 link.received(flying: false, time: 120)
 check(!link.check(time: 130) && !link.fresh, "no warning on the ground, but stale")
 
+// Wind relative to the direction of travel. Flags 31: wind and speed known too.
+func wind(from: Double, track: Double, speed: Double = 10, flags: UInt8 = 31) -> RelativeWind? {
+    RelativeWind(WatchPacket(WatchPacket.encode(flags: flags, windFromDeg: from, windMs: 4,
+                                                groundSpeedMs: speed, trackDeg: track))!)
+}
+check(wind(from: 90, track: 90)?.label == "Headwind" && wind(from: 90, track: 90)?.sockDeg == 180, "headwind: sock trails back")
+check(wind(from: 270, track: 90)?.label == "Tailwind" && wind(from: 270, track: 90)?.sockDeg == 0, "tailwind: sock points ahead")
+check(wind(from: 180, track: 90)?.label == "From right" && wind(from: 180, track: 90)?.sockDeg == 270, "from the right: sock points left")
+check(wind(from: 0, track: 90)?.label == "From left" && wind(from: 0, track: 90)?.sockDeg == 90, "from the left: sock points right")
+check(wind(from: 10, track: 350)?.fromDeg == 20 && wind(from: 350, track: 10)?.fromDeg == -20, "across north")
+check(wind(from: 135, track: 90)?.label == "Front right" && wind(from: 225, track: 90)?.label == "Rear right", "quartering")
+check(wind(from: 90, track: 90, speed: 1) == nil, "no sock when hardly moving")
+check(wind(from: 90, track: 90, flags: 7) == nil, "no sock without wind and speed")
+
 print(failures == 0 ? "ALL PASSED" : "\(failures) FAILED")
 exit(failures == 0 ? 0 : 1)

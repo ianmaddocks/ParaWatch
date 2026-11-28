@@ -18,7 +18,7 @@ enum DemoFlight {
         default: (agl, climb) = (12.4 - (t - 16) * 0.6, -0.6)       // settling: quiet
         }
         return WatchPacket(WatchPacket.encode(flags: 31, seq: i, battery: 80, aglM: agl, climbMs: climb,
-                                              flightTimeS: 600 + Int(t), windFromDeg: 250, windMs: 3,
+                                              flightTimeS: 600 + Int(t), windFromDeg: 120, windMs: 3,
                                               groundSpeedMs: 11, trackDeg: 70, varioMode: 1))
     }
 }
