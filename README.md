@@ -1,8 +1,15 @@
 # ParaWatch
 
-A standalone Apple Watch app for the ParaVario flight computer. It connects to the vario over Bluetooth; no iPhone app is involved.
+A standalone watch app for the ParaVario flight computer. It connects to the vario over Bluetooth; no phone app is involved.
 
-**To build and install it, follow [INSTALL.md](INSTALL.md); to test it, [TESTING.md](TESTING.md).**
+- **Samsung Galaxy Watch (Wear OS):** in `wear/`. Follow [wear/INSTALL.md](wear/INSTALL.md).
+- **Apple Watch:** in `Sources/`. Follow [INSTALL.md](INSTALL.md), then [TESTING.md](TESTING.md).
+
+Both behave the same, except that the Galaxy app also has a "Screen stays on" switch and **markers round the edge** of the height and wind screens (top = your direction of travel):
+- **Green arrow:** towards the landing zone (needs vario firmware newer than v1.20.0; none within 20 m of it).
+- **Orange arrow:** where the wind comes from. Turn until it is at the top to head into wind.
+
+Both disappear below 1.5 m/s ground speed or without good data.
 
 ## Screens (swipe left)
 1. **Height above ground**, with climb. "ALERT ARMED" shows when a climb will buzz.
