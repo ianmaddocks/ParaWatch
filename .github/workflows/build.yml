@@ -1,6 +1,11 @@
-# Compiles the watch app and runs the logic tests on a GitHub Mac.
+# Compiles the Apple watch app and runs its logic tests on a GitHub Mac.
+# Only when the Apple code changes: Mac minutes are used up much faster.
 name: build
-on: [push, workflow_dispatch]
+on:
+  push:
+    branches: [main]
+    paths: ['Sources/**', 'Tests/**', 'Tools/**', 'Resources/**', 'project.yml', 'run_tests.sh', '.github/workflows/build.yml']
+  workflow_dispatch:
 jobs:
   watch:
     runs-on: macos-26

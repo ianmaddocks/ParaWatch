@@ -1,22 +1,49 @@
-# Tests and builds the Galaxy / Wear OS app.
+# Tests and builds the Galaxy / Wear OS app. A tag vN.N.N also publishes a release with the install file.
 name: wear
-on: [push, workflow_dispatch]
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  workflow_dispatch:
+permissions:
+  contents: write
 jobs:
   wear:
     runs-on: ubuntu-latest
     timeout-minutes: 20
-    defaults:
-      run:
-        working-directory: wear
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0    # the version comes from the git tags
+      - uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: 17
+      - name: Signing key
+        env:
+          KEY: ${{ secrets.PARAWATCH_KEYSTORE_B64 }}
+        run: |
+          if [ -n "$KEY" ]; then
+            echo "$KEY" | base64 -d > "$RUNNER_TEMP/parawatch.p12"
+            echo "PARAWATCH_KEYSTORE=$RUNNER_TEMP/parawatch.p12" >> "$GITHUB_ENV"
+          elif [ "$GITHUB_REF_TYPE" = tag ]; then
+            echo "::error::No signing key. Run wear/setup_signing.ps1 once, then re-run this job."
+            exit 1
+          fi
       - name: Test and build
-        run: ./gradlew :core:test :app:assembleRelease
-      - uses: actions/upload-artifact@v4
+        working-directory: wear
+        env:
+          PARAWATCH_KEY_PASSWORD: ${{ secrets.PARAWATCH_KEY_PASSWORD }}
+          PARAWATCH_VERSION: ${{ github.ref_type == 'tag' && github.ref_name || '' }}
+        run: |
+          ./gradlew :core:test :app:assembleRelease
+          cp app/build/outputs/apk/release/app-release.apk "$RUNNER_TEMP/parawatch-$GITHUB_REF_NAME.apk"
+      - uses: actions/upload-artifact@v5
         with:
           name: parawatch-wear
-          path: wear/app/build/outputs/apk/release/app-release.apk
+          path: ${{ runner.temp }}/parawatch-*.apk
+      - name: Publish release
+        if: github.ref_type == 'tag'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" "$RUNNER_TEMP/parawatch-$GITHUB_REF_NAME.apk" --verify-tag --title "ParaWatch $GITHUB_REF_NAME" --generate-notes

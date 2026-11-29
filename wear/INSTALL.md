@@ -49,10 +49,19 @@ If Samsung battery saving stops the data, set the app's battery use to **Unrestr
 
 **Until 1 to 3 pass, treat the climb alert as untested.**
 
+## Releases from GitHub
+Once only, create the signing key (it also needs the `gh` command signed in, as it is on this PC):
+
+```powershell
+powershell -ExecutionPolicy Bypass -File "S:\PlatformIOProjects\ParaWatch\wear\setup_signing.ps1"
+```
+
+Then pushing a tag such as `v0.2.0` builds the app and publishes it under **Releases** on GitHub. Download the `.apk` on the PC and install it as in step 3.
+If the app on the watch was installed before the key existed, uninstall it once first.
+
 ## Building again
 ```powershell
 $env:JAVA_HOME = (Get-Item "$HOME\AndroidTools\jdk-17*").FullName; & "S:\PlatformIOProjects\ParaWatch\wear\gradlew.bat" -p "S:\PlatformIOProjects\ParaWatch\wear" :core:test :app:assembleRelease
 ```
 
 A new PC needs `wear\local.properties` with the line `sdk.dir=` followed by the Android SDK folder.
-An install file built on GitHub is signed with a different key: uninstall the app from the watch before switching to or from it.
