@@ -31,6 +31,11 @@ class VarioLink(
     private val context: Context,
     private val onStatus: (String) -> Unit,
     private val onPacket: (WatchPacket) -> Unit,
+    /** The paired vario's Bluetooth address; null: take the first vario found, then remember it. */
+    private val paired: () -> String?,
+    private val onPaired: (address: String, name: String?) -> Unit,
+    /** The name the connected device reports for itself (read after every connection). */
+    private val onName: (address: String, name: String) -> Unit,
 ) {
     private val main = Handler(Looper.getMainLooper())
     private val adapter = context.getSystemService(BluetoothManager::class.java).adapter
@@ -38,6 +43,7 @@ class VarioLink(
     private var scanning = false
     private var gatt: BluetoothGatt? = null
     private var command: BluetoothGattCharacteristic? = null
+    private var foundName: String? = null            // advertised name, e.g. ParaVario-1A2B
     private var isVario = false                     // the current device has the watch service
     private val notAVario = mutableSetOf<String>()  // other serial gadgets advertising the same UART service
 
@@ -64,6 +70,9 @@ class VarioLink(
         context.unregisterReceiver(bluetoothState)
         drop()
     }
+
+    /** After forgetting the vario: search again for any. */
+    fun research() = restart()
 
     fun setVarioMode(mode: Int) {
         val g = gatt ?: return
@@ -96,7 +105,7 @@ class VarioLink(
             onStatus("Bluetooth off")
             return
         }
-        onStatus(if (notAVario.isEmpty()) "Searching" else "Update vario firmware?")
+        onStatus(if (notAVario.isNotEmpty()) "Update vario firmware?" else if (paired() != null) "Searching for your vario" else "Searching")
         val filter = ScanFilter.Builder().setServiceUuid(ParcelUuid(ADVERTISED)).build()
         val settings = ScanSettings.Builder().setScanMode(ScanSettings.SCAN_MODE_LOW_LATENCY).build()
         scanner.startScan(listOf(filter), settings, scanCallback)
@@ -107,8 +116,11 @@ class VarioLink(
         override fun onScanResult(callbackType: Int, result: ScanResult) {
             val device = result.device
             if (!scanning || device.address in notAVario) return
+            val mine = paired()
+            if (mine != null && device.address != mine) return      // someone else's vario
             adapter?.bluetoothLeScanner?.stopScan(this)
             scanning = false
+            foundName = result.scanRecord?.deviceName
             onStatus("Connecting")
             connect(device, waitForIt = false)
             main.postDelayed(giveUp, 15_000)
@@ -162,6 +174,7 @@ class VarioLink(
                 return restart()
             }
             isVario = true
+            if (paired() == null) onPaired(g.device.address, foundName ?: g.device.name)
             command = service.getCharacteristic(COMMAND)
             g.setCharacteristicNotification(data, true)
             g.writeDescriptor(cccd, BluetoothGattDescriptor.ENABLE_NOTIFICATION_VALUE)
@@ -170,7 +183,15 @@ class VarioLink(
         override fun onDescriptorWrite(g: BluetoothGatt, d: BluetoothGattDescriptor, status: Int) {
             if (g !== gatt) return
             // Subscribed: nothing left that could hang. Otherwise there would be no data: start again.
-            if (status == BluetoothGatt.GATT_SUCCESS) main.removeCallbacks(giveUp) else restart()
+            if (status != BluetoothGatt.GATT_SUCCESS) return restart()
+            main.removeCallbacks(giveUp)
+            g.getService(GAP)?.getCharacteristic(DEVICE_NAME)?.let { g.readCharacteristic(it) }
+        }
+
+        override fun onCharacteristicRead(g: BluetoothGatt, c: BluetoothGattCharacteristic, value: ByteArray, status: Int) {
+            if (g !== gatt || c.uuid != DEVICE_NAME || status != BluetoothGatt.GATT_SUCCESS) return
+            val name = value.toString(Charsets.UTF_8).trim().takeIf { it.isNotEmpty() } ?: return
+            onName(g.device.address, name)
         }
 
         override fun onCharacteristicChanged(g: BluetoothGatt, c: BluetoothGattCharacteristic, value: ByteArray) {
@@ -185,6 +206,8 @@ class VarioLink(
         val SERVICE: UUID = UUID.fromString("7A1E0001-5D3B-4C8E-9F21-6B0A2D9C4E10")
         val DATA: UUID = UUID.fromString("7A1E0002-5D3B-4C8E-9F21-6B0A2D9C4E10")
         val COMMAND: UUID = UUID.fromString("7A1E0003-5D3B-4C8E-9F21-6B0A2D9C4E10")
+        val GAP: UUID = UUID.fromString("00001800-0000-1000-8000-00805f9b34fb")
+        val DEVICE_NAME: UUID = UUID.fromString("00002a00-0000-1000-8000-00805f9b34fb")
         val CCCD: UUID = UUID.fromString("00002902-0000-1000-8000-00805f9b34fb")
     }
 }

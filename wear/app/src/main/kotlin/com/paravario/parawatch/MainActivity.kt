@@ -7,7 +7,9 @@ import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.remember
 
 class MainActivity : ComponentActivity() {
     private val model get() = (application as ParaApp).model
@@ -24,6 +26,8 @@ class MainActivity : ComponentActivity() {
             }
             // Read here so that a change recomposes this scope and the effect above runs again.
             @Suppress("UNUSED_VARIABLE") val keep = model.screenStaysOn && model.session
+            val opened = remember { model.quitCount }
+            LaunchedEffect(model.quitCount) { if (model.quitCount != opened) finishAndRemoveTask() }
             ParaScreens(model, onSession = { start -> if (start) requestAndStart() else FlightService.stop(this) })
         }
         if (savedInstanceState == null) requestAndStart()

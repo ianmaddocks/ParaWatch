@@ -31,17 +31,17 @@ Go back to the **Wireless debugging** screen. It shows a second address with a d
 Pairing is only needed once. Turn **Wireless debugging** off afterwards to save battery. The app does not expire.
 
 ## 4. First run
-Open **ParaWatch** and allow **Nearby devices** and **Notifications**. With the vario on, it should show **Connected**.
+Open **ParaWatch** and allow **Nearby devices** and **Notifications**. With the vario on, it should show **Connected**. The first vario it connects to is **paired**: from then on it ignores all others. To change vario, tap **Unpair vario** on the switches screen with the new one switched on (and the old one off).
 
 - Swipe left for wind, again for switches. **Leave with the Home button** (swiping back does not close it).
-- The session keeps running after you leave, until **End session**. Use it after landing.
+- The session keeps running after you leave. To quit, **hold the height screen for 2 seconds** and answer **Yes** (not in flight), or tap **Quit** on the switches screen. It also quits by itself 20 minutes after landing, or after 20 minutes on the ground before take-off (switch: **Quit when landed**).
 
 ## 5. Test before relying on it
-1. **Test buzz**, wearing your flying clothing, with the engine running if you can.
+1. **Demo flight** wearing your flying clothing, with the engine running if you can: you must feel the buzzes.
 2. **Demo flight**: four buzzes between seconds 12 and 16.
 3. With the vario connected, leave the screen off for 30 minutes, then check the reading is still live.
 4. Switch the vario off after step 3: no buzz on the ground. (The lost-data buzz only happens in flight.)
-5. Repeat the test buzz and demo with **Do Not Disturb** on, to see whether it silences them.
+5. Repeat the demo with **Do Not Disturb** on, to see whether it silences them.
 6. Note the battery before and after an hour.
 7. Try **Water lock** to stop gloves and sleeves pressing the screen.
 

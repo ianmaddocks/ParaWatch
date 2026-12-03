@@ -14,9 +14,10 @@ private fun packet(seq: Int, agl: Double = 10.0, climb: Double = 0.5, time: Int 
 private fun run(n: Int, agl: Double = 10.0, climb: Double = 0.5, time: Int = 300, flags: Int = 7) =
     (0 until n).map { packet(it, agl, climb, time, flags) }
 
-/** Number of buzzes for readings `step` seconds apart. */
-private fun buzzes(packets: List<WatchPacket>, step: Double = 0.2): Int {
+/** Number of buzzes for readings `step` seconds apart, after one reading coming down at the same height. */
+private fun buzzes(packets: List<WatchPacket>, step: Double = 0.2, descendFirst: Boolean = true): Int {
     val alert = ClimbAlert()
+    if (descendFirst) alert.update(packet(200, agl = packets[0].aglM, climb = -1.0), -step)
     return packets.withIndex().count { (i, p) -> alert.update(p, i * step) }
 }
 
@@ -63,6 +64,14 @@ class FlightLogicTest {
         assertEquals(0, buzzes(run(10, flags = 3)), "not flying")
         assertEquals(0, buzzes(run(10, flags = 5)), "ground height unknown")
         assertEquals(0, buzzes(listOf(packet(0, agl = 2.0), packet(1, agl = 12.0))), "height jump")
+    }
+
+    @Test
+    fun onlyAfterComingDown() {
+        assertEquals(0, buzzes(run(10), descendFirst = false), "level and low, then a climb: quiet")
+        val level = run(60, climb = 0.0)              // 12 s level after coming down
+        assertEquals(0, buzzes(level + run(5).map { packet(it.seq + 60) }), "descent too long ago")
+        assertEquals(3, buzzes(run(11) + run(5).map { packet(it.seq + 11) }), "keeps buzzing while the climb lasts")
     }
 
     @Test
@@ -143,5 +152,43 @@ class FlightLogicTest {
         assertEquals("Rear right", wind(225.0, 90.0)!!.label)
         assertNull(wind(90.0, 90.0, speed = 1.0), "hardly moving")
         assertNull(wind(90.0, 90.0, flags = 7), "no wind or speed")
+    }
+}
+
+class ClimbDisplayTest {
+    @Test
+    fun noFlickerAroundZero() {
+        val d = ClimbDisplay()
+        assertEquals("0.0 m/s", d.update(-0.04))
+        assertEquals("0.0 m/s", d.update(0.04))
+        assertEquals(ClimbDisplay.Trend.LEVEL, d.trend)
+        assertEquals("+0.2 m/s", d.update(0.2))
+        assertEquals(ClimbDisplay.Trend.UP, d.trend)
+        d.update(0.15)
+        assertEquals(ClimbDisplay.Trend.UP, d.trend, "stays green between the thresholds")
+        d.update(0.05)
+        assertEquals(ClimbDisplay.Trend.LEVEL, d.trend)
+        d.update(-0.15)
+        assertEquals(ClimbDisplay.Trend.LEVEL, d.trend, "not red yet")
+        d.update(-0.3)
+        assertEquals(ClimbDisplay.Trend.DOWN, d.trend)
+    }
+}
+
+class AutoEndTest {
+    @Test
+    fun endsOnlyAfterTimeOnTheGround() {
+        val a = AutoEnd(1200.0)
+        a.start(0.0)
+        a.packet(flying = false, time = 600.0)
+        assertFalse(a.due(1199.0))
+        assertTrue(a.due(1200.0), "20 minutes on the ground before take-off")
+        a.start(0.0)
+        a.packet(flying = true, time = 1000.0)
+        assertFalse(a.due(5000.0), "never while flying, nor after data stops in flight")
+        a.packet(flying = false, time = 5000.0)
+        assertFalse(a.due(6000.0))
+        assertTrue(a.due(6200.0), "20 minutes after landing")
+        assertFalse(AutoEnd(null).also { it.start(0.0) }.due(1e9), "off")
     }
 }

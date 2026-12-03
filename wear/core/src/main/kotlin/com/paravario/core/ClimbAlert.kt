@@ -5,7 +5,10 @@ import kotlin.math.max
 
 const val FOOT_M = 0.3048
 
-/** Decides when a climb close to the ground should be felt on the wrist (rotor, or too much brake). */
+/**
+ * Tells the pilot that, coming down to land, a gust has lifted them (or they flared too hard): a climb close to
+ * the ground that follows a descent. Climbs while flying level and low on purpose do not count.
+ */
 class ClimbAlert(
     var thresholdMs: Double = 0.3,          // climb that counts
     var ceilingM: Double = 50 * FOOT_M,     // only below this height above ground
@@ -14,6 +17,8 @@ class ClimbAlert(
     private var count = 0
     private var last: Reading? = null
     private var lastBuzz = Double.NEGATIVE_INFINITY
+    private var descendingAt = Double.NEGATIVE_INFINITY     // last reading that was coming down
+    private var runFollowsDescent = false                   // decided when a climb starts, kept while it lasts
 
     private class Reading(val seq: Int, val aglM: Double, val time: Double)
 
@@ -35,11 +40,14 @@ class ClimbAlert(
                 return false
             }
         }
+        if (p.climbMs <= DESCENT_MS) descendingAt = time
         if (!isArmed(p) || p.climbMs < thresholdMs || p.climbMs >= 10) {
             count = 0
             return false
         }
+        if (count == 0) runFollowsDescent = time - descendingAt <= DESCENT_WINDOW_S
         count += 1
+        if (!runFollowsDescent) return false
         if (count < SAMPLES_NEEDED || time - lastBuzz < REPEAT_S - 0.05) return false
         lastBuzz = time
         return true
@@ -49,6 +57,8 @@ class ClimbAlert(
         const val SAMPLES_NEEDED = 2    // consecutive readings, so one noisy value cannot buzz
         const val REPEAT_S = 1.0        // while the climb lasts
         const val MAX_GAP_S = 1.5       // readings further apart than this are not "consecutive"
+        const val DESCENT_MS = -0.3     // a reading at or below this is "coming down"
+        const val DESCENT_WINDOW_S = 10.0   // a climb only counts if it starts within this time of coming down
     }
 }
 

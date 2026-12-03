@@ -27,8 +27,9 @@ jobs:
             echo "$KEY" | base64 -d > "$RUNNER_TEMP/parawatch.p12"
             echo "PARAWATCH_KEYSTORE=$RUNNER_TEMP/parawatch.p12" >> "$GITHUB_ENV"
           elif [ "$GITHUB_REF_TYPE" = tag ]; then
-            echo "::error::No signing key. Run wear/setup_signing.ps1 once, then re-run this job."
-            exit 1
+            # GitHub's own key would not install over the app on the watch, so nothing is published.
+            echo "::warning::No signing key (run wear/setup_signing.ps1 once): built and tested, not published."
+            echo "NO_PUBLISH=1" >> "$GITHUB_ENV"
           fi
       - name: Test and build
         working-directory: wear
@@ -43,7 +44,7 @@ jobs:
           name: parawatch-wear
           path: ${{ runner.temp }}/parawatch-*.apk
       - name: Publish release
-        if: github.ref_type == 'tag'
+        if: github.ref_type == 'tag' && env.NO_PUBLISH != '1'
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "$GITHUB_REF_NAME" "$RUNNER_TEMP/parawatch-$GITHUB_REF_NAME.apk" --verify-tag --title "ParaWatch $GITHUB_REF_NAME" --generate-notes
+        run: gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1 || gh release create "$GITHUB_REF_NAME" "$RUNNER_TEMP/parawatch-$GITHUB_REF_NAME.apk" --verify-tag --title "ParaWatch $GITHUB_REF_NAME" --generate-notes

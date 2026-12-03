@@ -17,17 +17,20 @@ Both disappear below 1.5 m/s ground speed or without good data.
 3. **Switches:** vario audio, haptics, climb trigger, alert height, feet or metres, test buzz, end session.
 
 ## Climb alert
+**What it is for:** on your descent to land, a gust has lifted you (or you flared too hard). The buzz tells you to prepare to correct.
+
 Buzzes when all of these are true:
 - the vario says you are flying, and have been for more than 2 minutes
 - height is below 50 ft (adjustable)
 - two readings in a row show a climb of at least 0.3 m/s (adjustable)
+- Galaxy app only: you were coming down (0.3 m/s or more) within the 10 seconds before the climb started, so climbs while flying level and low do not buzz
 
 It repeats once a second while the climb lasts. A different (failure) buzz means the data stopped in flight, so **alerts are off until it returns**.
 
 ## Know before flying
 - **This is an aid, not a safety system.** Do not rely on silence.
 - **Height is above take-off** (or above your manually set landing zone), not above the terrain under you. Over higher or lower ground it is wrong by the difference, and so is the alert height.
-- Your own landing flare is a climb and may buzz.
+- A buzz during your landing flare means you flared too much.
 - The trigger level has not been tuned in flight. Turbulence, prop wash or hand movement of the vario may cause false buzzes at 0.3 m/s.
 - The sock is relative to your **track over the ground**, not where you are facing. In a crosswind you crab, so the two differ.
 - Wind shows `--` until the vario has estimated it. Ground speed shows `--` without a good GPS fix.
