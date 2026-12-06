@@ -16,6 +16,12 @@ class Haptics(context: Context) {
     /** Three long pulses: the data has stopped, alerts are off. */
     fun lost() = play(longArrayOf(0, 700, 250, 700, 250, 700))
 
+    /** A short, light click for each bezel volume step: nothing like the alerts. */
+    fun tick() = vibrator.vibrate(
+        VibrationEffect.createOneShot(20, 90),
+        VibrationAttributes.createForUsage(VibrationAttributes.USAGE_TOUCH),
+    )
+
     private fun play(offOnMs: LongArray) {
         val strength = IntArray(offOnMs.size) { if (it % 2 == 0) 0 else 255 }
         vibrator.vibrate(VibrationEffect.createWaveform(offOnMs, strength, -1), alarm)

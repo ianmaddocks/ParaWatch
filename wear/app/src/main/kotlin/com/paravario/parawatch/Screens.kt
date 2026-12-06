@@ -27,6 +27,11 @@ import kotlinx.coroutines.delay
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.rotate
+import android.os.SystemClock
+import androidx.compose.foundation.focusable
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.input.rotary.onRotaryScrollEvent
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -76,10 +81,26 @@ fun ParaScreens(model: FlightModel, onSession: (Boolean) -> Unit) {
         if (askQuit) LaunchedEffect(Unit) { delay(6000); askQuit = false }    // no answer: carry on
         if (model.flyingNow) askQuit = false
         Box(Modifier.fillMaxSize().background(Color.Black)) {
-            HorizontalPager(pager, Modifier.fillMaxSize()) { page ->
+            val focus = remember { FocusRequester() }
+            LaunchedEffect(pager.currentPage) { if (pager.currentPage < 2) focus.requestFocus() }
+            HorizontalPager(
+                pager,
+                Modifier.fillMaxSize()
+                    .onRotaryScrollEvent {
+                        // The touch bezel sends one event per click: clockwise louder, anticlockwise quieter.
+                        if (pager.currentPage < 2 && it.verticalScrollPixels != 0f) {
+                            model.stepVolume(if (it.verticalScrollPixels > 0) 1 else -1)
+                            true
+                        } else false
+                    }
+                    .focusRequester(focus)
+                    .focusable(),
+            ) { page ->
                 when (page) {
-                    0 -> Box(Modifier.holdToQuit { if (!model.flyingNow) askQuit = true }) { Rim(model); AltitudeScreen(model) }
-                    1 -> Box { Rim(model); WindScreen(model) }
+                    0 -> Box(Modifier.holdToQuit { if (!model.flyingNow) askQuit = true }.rotate(model.rotateDeg.toFloat())) {
+                        Rim(model); AltitudeScreen(model); VolumePopup(model)
+                    }
+                    1 -> Box(Modifier.rotate(model.rotateDeg.toFloat())) { Rim(model); WindScreen(model); VolumePopup(model) }
                     else -> ControlsScreen(model, onSession)
                 }
             }
@@ -171,8 +192,29 @@ private fun Rim(model: FlightModel) {
             }
             drawPath(path, colour)
         }
+        /** The usual wind symbol (three curling gusts) just inside the wind arrow, always upright. */
+        fun windIcon(deg: Double) {
+            val r = size.minDimension / 2 - 25.dp.toPx()
+            val a = Math.toRadians(deg)
+            val c = Offset(center.x + (r * kotlin.math.sin(a)).toFloat(), center.y - (r * kotlin.math.cos(a)).toFloat())
+            val k = 18.dp.toPx() / 1200f     // drawn on a 1200-unit square
+            fun p(x: Float, y: Float) = Offset(c.x + (x - 600f) * k, c.y + (y - 600f) * k)
+            fun gust(x0: Float, y: Float, x1: Float, cx: Float, cy: Float, rad: Float, start: Float, sweep: Float) =
+                Path().apply {
+                    moveTo(p(x0, y).x, p(x0, y).y)
+                    lineTo(p(x1, y).x, p(x1, y).y)
+                    arcTo(androidx.compose.ui.geometry.Rect(p(cx - rad, cy - rad), p(cx + rad, cy + rad)), start, sweep, false)
+                }
+            val stroke = androidx.compose.ui.graphics.drawscope.Stroke(86f * k, cap = StrokeCap.Round)
+            drawPath(gust(213f, 471f, 672f, 672f, 300f, 171f, 90f, -250f), Orange, style = stroke)
+            drawPath(gust(128f, 643f, 957f, 957f, 843f, 200f, -90f, 245f), Orange, style = stroke)
+            drawPath(gust(42f, 814f, 371f, 371f, 943f, 129f, -90f, 237f), Orange, style = stroke)
+        }
         markers.lzDeg?.let { marker(it, 22.dp.toPx(), 16.dp.toPx(), Green) }
-        markers.windDeg?.let { marker(it, 12.dp.toPx(), 11.dp.toPx(), Orange) }   // smaller, drawn on top
+        markers.windDeg?.let {
+            marker(it, 12.dp.toPx(), 11.dp.toPx(), Orange)     // smaller, drawn on top
+            windIcon(it)
+        }
     }
 }
 
@@ -202,6 +244,21 @@ private fun Modifier.holdToQuit(onHold: () -> Unit) = pointerInput(Unit) {
     }
 }
 
+/** "Volume 45%" for two seconds after the bezel has changed it. */
+@Composable
+private fun VolumePopup(model: FlightModel) {
+    val at = model.volumeShownAt
+    val v = model.varioVolume ?: return
+    var show by remember(at) { mutableStateOf(at > 0 && SystemClock.elapsedRealtime() - at < 2000) }
+    LaunchedEffect(at) { delay(2000); show = false }
+    if (!show) return
+    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+        Box(Modifier.background(Color(0xE0202020), CircleShape).padding(horizontal = 18.dp, vertical = 10.dp)) {
+            Line("Volume $v%", 20, bold = true)
+        }
+    }
+}
+
 @Composable
 private fun AltitudeScreen(model: FlightModel) {
     val p = model.packet.takeIf { model.fresh }
@@ -214,10 +271,9 @@ private fun AltitudeScreen(model: FlightModel) {
         model.demoRunning -> "DEMO - not real"
         !model.session -> model.problem ?: "No session"
         !model.fresh -> if (model.status == "Connected") "No data" else model.status
-        model.armed -> "ALERT ARMED"
         else -> null
     }
-    val footerColour = if (model.armed && model.fresh && !model.demoRunning) Yellow else Orange
+    val footerColour = Orange
     val climb = remember { ClimbDisplay() }
     val climbText = p?.takeIf { it.baroOk }?.let { climb.update(it.climbMs) }
     val climbColour = when (climb.trend) {
@@ -227,7 +283,8 @@ private fun AltitudeScreen(model: FlightModel) {
     }
     Box(Modifier.fillMaxSize()) {
         if (climbText != null) ClimbBar(p.climbMs, model.climbScale, climbColour)
-        model.watchBatteryPct?.let {
+        // Only once it needs watching (the switches screen always shows it).
+        model.watchBatteryPct?.takeIf { it < 50 }?.let {
             Box(Modifier.align(Alignment.TopCenter).padding(top = 14.dp)) {
                 Line("Watch $it%", 12, if (it <= 20) Orange else Grey)
             }
@@ -239,12 +296,11 @@ private fun AltitudeScreen(model: FlightModel) {
         ) {
             Line(if (model.useFeet) "AGL ft" else "AGL m", 14, Grey)
             // As large as fits: smaller for long numbers, so they stay on one line on the round screen.
-            val size = when { height.length <= 3 -> 90; height.length == 4 -> 74; else -> 58 }
+            val size = when { height.length <= 3 -> 90; height.length == 4 -> 64; else -> 52 }
             Line(height, size, if (model.fresh) Color.White else Grey, bold = true)
             if (climbText != null) Line(climbText, 22, climbColour)
-        }
-        if (footer != null) {
-            Box(Modifier.align(Alignment.BottomCenter).padding(bottom = 30.dp)) { Line(footer, 13, footerColour) }
+            // Its own line under the climb, so the two never overlap.
+            if (footer != null) Line(footer, 13, footerColour)
         }
     }
 }
@@ -264,7 +320,13 @@ private fun WindScreen(model: FlightModel) {
             if (relative != null) WindSock(Modifier.fillMaxSize().rotate(relative.sockDeg.toFloat()))
             else Line("--", 24, Grey)
         }
-        Line(relative?.label ?: if (wind == null) "No wind yet" else "Not moving", 15, bold = true)
+        val label = when {
+            relative != null -> relative.label
+            wind == null -> "No wind yet"
+            RelativeWind.isCalm(wind) -> "Calm"
+            else -> "Not moving"
+        }
+        Line(label, 15, bold = true)
         Row(Modifier.fillMaxWidth().padding(horizontal = 30.dp), horizontalArrangement = Arrangement.SpaceBetween) {
             Value("Wind km/h", wind?.let { kmh(it.windMs) })
             Value("Ground km/h", p?.takeIf { it.speedOk }?.let { kmh(it.groundSpeedMs) })
@@ -309,6 +371,7 @@ private fun WindSock(modifier: Modifier) {
 
 private val thresholds = listOf(20, 30, 40, 50, 70, 100)     // cm/s
 private val ceilings = listOf(30, 50, 75, 100)               // ft
+private val rotations = listOf(0, -90, 90)                  // degrees
 private val scales = listOf(2, 5, 8)                        // m/s
 private val autoEnds = listOf(5, 10, 20, 30, 0)              // min, 0 = never
 
@@ -337,6 +400,11 @@ private fun ControlsScreen(model: FlightModel, onSession: (Boolean) -> Unit) {
         }
         item {
             Action("Alert below", "${model.ceilingFt} ft") { model.ceilingFt = ceilings.after(model.ceilingFt) }
+        }
+        item {
+            Action("Rotate screen", when (model.rotateDeg) { 0 -> "0°"; -90 -> "-90°"; else -> "+90°" }) {
+                model.rotateDeg = rotations.after(model.rotateDeg)
+            }
         }
         item {
             Action("Climb bar scale", "${model.climbScale} m/s") { model.climbScale = scales.after(model.climbScale) }

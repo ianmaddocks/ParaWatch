@@ -36,6 +36,7 @@ class VarioLink(
     private val onPaired: (address: String, name: String?) -> Unit,
     /** The name the connected device reports for itself (read after every connection). */
     private val onName: (address: String, name: String) -> Unit,
+    private val onVolume: (pct: Int) -> Unit,
 ) {
     private val main = Handler(Looper.getMainLooper())
     private val adapter = context.getSystemService(BluetoothManager::class.java).adapter
@@ -69,6 +70,21 @@ class VarioLink(
         running = false
         context.unregisterReceiver(bluetoothState)
         drop()
+    }
+
+    /** Vario firmware v1.22.0 or later has the volume: older firmware simply has none. */
+    private fun subscribeVolume(g: BluetoothGatt) {
+        val c = g.getService(SERVICE)?.getCharacteristic(VOLUME) ?: return
+        val cccd = c.getDescriptor(CCCD) ?: return
+        g.setCharacteristicNotification(c, true)
+        g.writeDescriptor(cccd, BluetoothGattDescriptor.ENABLE_NOTIFICATION_VALUE)
+    }
+
+    /** Louder (+) or quieter (-), in steps of 5 %. */
+    fun stepVolume(steps: Int) {
+        val g = gatt ?: return
+        val c = command ?: return
+        g.writeCharacteristic(c, byteArrayOf(2, steps.coerceIn(-10, 10).toByte()), BluetoothGattCharacteristic.WRITE_TYPE_DEFAULT)
     }
 
     /** After forgetting the vario: search again for any. */
@@ -185,17 +201,33 @@ class VarioLink(
             // Subscribed: nothing left that could hang. Otherwise there would be no data: start again.
             if (status != BluetoothGatt.GATT_SUCCESS) return restart()
             main.removeCallbacks(giveUp)
-            g.getService(GAP)?.getCharacteristic(DEVICE_NAME)?.let { g.readCharacteristic(it) }
+            // One request at a time: subscribed to the data, now the name, then the volume.
+            if (d.characteristic.uuid == VOLUME) {
+                g.getService(SERVICE)?.getCharacteristic(VOLUME)?.let { g.readCharacteristic(it) }
+                return
+            }
+            val name = g.getService(GAP)?.getCharacteristic(DEVICE_NAME)
+            if (name == null || !g.readCharacteristic(name)) subscribeVolume(g)
         }
 
         override fun onCharacteristicRead(g: BluetoothGatt, c: BluetoothGattCharacteristic, value: ByteArray, status: Int) {
-            if (g !== gatt || c.uuid != DEVICE_NAME || status != BluetoothGatt.GATT_SUCCESS) return
-            val name = value.toString(Charsets.UTF_8).trim().takeIf { it.isNotEmpty() } ?: return
-            onName(g.device.address, name)
+            if (g !== gatt || status != BluetoothGatt.GATT_SUCCESS) return
+            if (c.uuid == VOLUME) {
+                value.firstOrNull()?.let { onVolume(it.toInt() and 0xff) }
+                return
+            }
+            if (c.uuid != DEVICE_NAME) return
+            value.toString(Charsets.UTF_8).trim().takeIf { it.isNotEmpty() }?.let { onName(g.device.address, it) }
+            subscribeVolume(g)
         }
 
         override fun onCharacteristicChanged(g: BluetoothGatt, c: BluetoothGattCharacteristic, value: ByteArray) {
-            if (g !== gatt || c.uuid != DATA) return
+            if (g !== gatt) return
+            if (c.uuid == VOLUME) {
+                value.firstOrNull()?.let { onVolume(it.toInt() and 0xff) }
+                return
+            }
+            if (c.uuid != DATA) return
             WatchPacket.decode(value)?.let(onPacket)
         }
     }
@@ -206,6 +238,7 @@ class VarioLink(
         val SERVICE: UUID = UUID.fromString("7A1E0001-5D3B-4C8E-9F21-6B0A2D9C4E10")
         val DATA: UUID = UUID.fromString("7A1E0002-5D3B-4C8E-9F21-6B0A2D9C4E10")
         val COMMAND: UUID = UUID.fromString("7A1E0003-5D3B-4C8E-9F21-6B0A2D9C4E10")
+        val VOLUME: UUID = UUID.fromString("7A1E0004-5D3B-4C8E-9F21-6B0A2D9C4E10")
         val GAP: UUID = UUID.fromString("00001800-0000-1000-8000-00805f9b34fb")
         val DEVICE_NAME: UUID = UUID.fromString("00002a00-0000-1000-8000-00805f9b34fb")
         val CCCD: UUID = UUID.fromString("00002902-0000-1000-8000-00805f9b34fb")

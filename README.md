@@ -12,9 +12,16 @@ Both behave the same, except that the Galaxy app also has a "Screen stays on" sw
 Both disappear below 1.5 m/s ground speed or without good data.
 
 ## Screens (swipe left)
-1. **Height above ground**, with climb. "ALERT ARMED" shows when a climb will buzz.
+
+| Height | Wind | Switches |
+|:---:|:---:|:---:|
+| <img src="docs/images/height.png" width="220"> | <img src="docs/images/wind.png" width="220"> | <img src="docs/images/switches.png" width="220"> |
+
+*Galaxy Watch5 Pro, demo flight.*
+
+1. **Height above ground**, with climb. On the Galaxy, a bar round the left edge shows climb (green) or sink.
 2. **Wind sock** relative to your direction of travel (up), with wind speed and **ground speed**. The sock streams downwind: pointing down the screen is a headwind. It needs at least 1.5 m/s ground speed.
-3. **Switches:** vario audio, haptics, climb trigger, alert height, feet or metres, test buzz, end session.
+3. **Switches:** vario audio, climb trigger, alert height, quit when landed, unpair vario, rotate screen and more.
 
 ## Climb alert
 **What it is for:** on your descent to land, a gust has lifted you (or you flared too hard). The buzz tells you to prepare to correct.

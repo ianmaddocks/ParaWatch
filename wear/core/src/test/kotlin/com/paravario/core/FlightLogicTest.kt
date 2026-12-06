@@ -152,6 +152,9 @@ class FlightLogicTest {
         assertEquals("Rear right", wind(225.0, 90.0)!!.label)
         assertNull(wind(90.0, 90.0, speed = 1.0), "hardly moving")
         assertNull(wind(90.0, 90.0, flags = 7), "no wind or speed")
+        val calm = WatchPacket.decode(WatchPacket.encode(63, windFromDeg = 90.0, windMs = 0.1, groundSpeedMs = 10.0, trackDeg = 0.0, lzBearingDeg = 40.0))!!
+        assertNull(RelativeWind.of(calm), "0 km/h: no sock")
+        assertEquals(RimMarkers(null, 40.0), RimMarkers.of(calm), "0 km/h: no wind arrow, landing zone still shown")
     }
 }
 

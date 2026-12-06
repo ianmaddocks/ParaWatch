@@ -31,6 +31,7 @@ class FlightModel(private val context: Context) {
             pairedName = name
             pairedVario = address
         },
+        onVolume = { varioVolume = it; volumeShownAt = SystemClock.elapsedRealtime() },
         onName = { address, name ->
             if (address == pairedVario && name != pairedName) {
                 pairedName = name
@@ -81,6 +82,28 @@ class FlightModel(private val context: Context) {
     private var ceilingState by mutableStateOf(prefs.getInt("ceilingFt", 50))
     private var autoEndState by mutableStateOf(prefs.getInt("autoEndMin", 20))
     private var scaleState by mutableStateOf(prefs.getInt("climbScale", 5))
+    private var rotateState by mutableStateOf(prefs.getInt("rotateDeg", 0))
+
+    /** Turns the height and wind screens, for reading with the arm raised: 0, -90 or +90 degrees. */
+    var rotateDeg: Int
+        get() = rotateState
+        set(v) { rotateState = v; prefs.edit { putInt("rotateDeg", v) } }
+
+    /** The vario's volume, %; null with older vario firmware or before it has said. */
+    var varioVolume by mutableStateOf<Int?>(null)
+        private set
+    /** When the volume last changed, so the screen can show it for a moment. */
+    var volumeShownAt by mutableStateOf(0L)
+        private set
+
+    /** From the bezel: + louder, - quieter, 5 % a step. */
+    fun stepVolume(steps: Int) {
+        if (!fresh || demoRunning) return
+        link.stepVolume(steps)
+        // No tick at the ends (0 and 100 %), so you feel when it will go no further.
+        val v = varioVolume
+        if (v == null || (steps > 0 && v < 100) || (steps < 0 && v > 0)) haptics.tick()
+    }
 
     /** Climb bar: m/s at its ends. */
     var climbScale: Int

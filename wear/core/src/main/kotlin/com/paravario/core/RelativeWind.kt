@@ -39,8 +39,11 @@ data class RelativeWind(
     companion object {
         const val MIN_GROUND_SPEED_MS = 1.5     // slower than this the GPS direction of travel means nothing
 
+        /** The wind shows as 0 km/h: its direction means nothing, so none is drawn. */
+        fun isCalm(p: WatchPacket) = p.windMs * 3.6 < 0.5
+
         fun of(p: WatchPacket): RelativeWind? {
-            if (!p.windOk || !p.speedOk || p.groundSpeedMs < MIN_GROUND_SPEED_MS) return null
+            if (!p.windOk || isCalm(p) || !p.speedOk || p.groundSpeedMs < MIN_GROUND_SPEED_MS) return null
             var d = (p.windFromDeg - p.trackDeg) % 360
             if (d > 180) d -= 360
             if (d <= -180) d += 360
