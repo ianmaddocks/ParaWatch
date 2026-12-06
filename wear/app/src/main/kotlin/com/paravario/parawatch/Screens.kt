@@ -57,6 +57,7 @@ import androidx.wear.compose.foundation.lazy.ScalingLazyColumn
 import androidx.wear.compose.material.Chip
 import androidx.wear.compose.material.ChipDefaults
 import androidx.wear.compose.material.MaterialTheme
+import androidx.compose.ui.platform.LocalContext
 import androidx.wear.compose.material.Switch
 import androidx.wear.compose.material.Text
 import androidx.wear.compose.material.ToggleChip
@@ -80,7 +81,8 @@ fun ParaScreens(model: FlightModel, onSession: (Boolean) -> Unit) {
         var askQuit by remember { mutableStateOf(false) }
         if (askQuit) LaunchedEffect(Unit) { delay(6000); askQuit = false }    // no answer: carry on
         if (model.flyingNow) askQuit = false
-        Box(Modifier.fillMaxSize().background(Color.Black)) {
+        // The whole app turns, so swipes, the switches and the dots follow the rotation too.
+        Box(Modifier.fillMaxSize().background(Color.Black).rotate(model.rotateDeg.toFloat())) {
             val focus = remember { FocusRequester() }
             LaunchedEffect(pager.currentPage) { if (pager.currentPage < 2) focus.requestFocus() }
             HorizontalPager(
@@ -97,10 +99,10 @@ fun ParaScreens(model: FlightModel, onSession: (Boolean) -> Unit) {
                     .focusable(),
             ) { page ->
                 when (page) {
-                    0 -> Box(Modifier.holdToQuit { if (!model.flyingNow) askQuit = true }.rotate(model.rotateDeg.toFloat())) {
+                    0 -> Box(Modifier.holdToQuit { if (!model.flyingNow) askQuit = true }) {
                         Rim(model); AltitudeScreen(model); VolumePopup(model)
                     }
-                    1 -> Box(Modifier.rotate(model.rotateDeg.toFloat())) { Rim(model); WindScreen(model); VolumePopup(model) }
+                    1 -> Box { Rim(model); WindScreen(model); VolumePopup(model) }
                     else -> ControlsScreen(model, onSession)
                 }
             }
@@ -438,6 +440,11 @@ private fun ControlsScreen(model: FlightModel, onSession: (Boolean) -> Unit) {
                 model.packet?.let { "Vario ${it.batteryPct}%" },
             ).joinToString("   ")
             Line(model.problem ?: battery, 12, Grey)
+        }
+        item {
+            val context = LocalContext.current
+            val version = remember { context.packageManager.getPackageInfo(context.packageName, 0).versionName }
+            Line("ParaWatch $version", 12, Grey)
         }
     }
     if (askUnpair) {
