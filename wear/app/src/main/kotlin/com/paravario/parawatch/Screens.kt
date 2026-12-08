@@ -273,6 +273,7 @@ private fun AltitudeScreen(model: FlightModel) {
         model.demoRunning -> "DEMO - not real"
         !model.session -> model.problem ?: "No session"
         !model.fresh -> if (model.status == "Connected") "No data" else model.status
+        p != null && p.gpsFitted && !p.gpsFix -> "GPS not locked"
         else -> null
     }
     val footerColour = Orange

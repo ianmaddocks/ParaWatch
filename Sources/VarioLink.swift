@@ -28,6 +28,15 @@ final class VarioLink: NSObject, ObservableObject, CBCentralManagerDelegate, CBP
         vario.writeValue(Data([1, UInt8(mode)]), for: command, type: .withResponse)
     }
 
+    /// The watch's time to the vario (command 3, UTC seconds as 4 bytes, little-endian): its GPS finds satellites sooner, and its
+    /// flight log can start before the GPS has the time.
+    private func sendTime() {
+        guard let vario, let command else { return }
+        let t = UInt32(truncatingIfNeeded: Int(Date().timeIntervalSince1970))
+        let bytes: [UInt8] = [3, UInt8(t & 0xff), UInt8((t >> 8) & 0xff), UInt8((t >> 16) & 0xff), UInt8((t >> 24) & 0xff)]
+        vario.writeValue(Data(bytes), for: command, type: .withResponse)
+    }
+
     private func scan() {
         guard central.state == .poweredOn else { return }
         vario = nil
@@ -93,6 +102,7 @@ final class VarioLink: NSObject, ObservableObject, CBCentralManagerDelegate, CBP
             if c.uuid == Self.dataChar { p.setNotifyValue(true, for: c) }
             if c.uuid == Self.commandChar { command = c }
         }
+        sendTime()
     }
 
     func peripheral(_ p: CBPeripheral, didUpdateValueFor c: CBCharacteristic, error: Error?) {

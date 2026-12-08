@@ -49,6 +49,11 @@ let g = WatchPacket(golden)!
 check(g.seq == 7 && g.batteryPct == 85 && g.aglM == -2.5 && g.climbMs == 1.25 && g.flightTimeS == 600, "golden: height side")
 check(g.windFromDeg == 270 && g.windMs == 5.5 && g.groundSpeedMs == 12.34 && g.trackDeg == 90 && g.varioMode == 2, "golden: wind side")
 check(g.baroOk && g.aglOk && g.flying && g.windOk && g.speedOk, "golden: flags")
+check(!g.gpsFitted && !g.gpsFix, "golden: no GPS flags (a Basic vario)")
+let noLock = WatchPacket(WatchPacket.encode(flags: 31 | 64))!
+check(noLock.gpsFitted && !noLock.gpsFix, "GPS fitted, no fix: GPS not locked")
+let locked = WatchPacket(WatchPacket.encode(flags: 31 | 64 | 128))!
+check(locked.gpsFitted && locked.gpsFix, "GPS fitted with a fix")
 check(WatchPacket.encode(flags: 31, seq: 7, battery: 85, aglM: -2.5, climbMs: 1.25, flightTimeS: 600, windFromDeg: 270,
                          windMs: 5.5, groundSpeedMs: 12.34, trackDeg: 90, varioMode: 2) == golden, "watch encoder matches golden")
 var wrongVersion = golden

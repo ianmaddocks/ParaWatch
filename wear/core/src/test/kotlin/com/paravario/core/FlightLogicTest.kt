@@ -41,6 +41,16 @@ class FlightLogicTest {
     }
 
     @Test
+    fun gpsFlags() {
+        val basic = WatchPacket.decode(golden)!!
+        assertEquals(false, basic.gpsFitted || basic.gpsFix)                 // a Basic vario: no GPS bits
+        val noLock = WatchPacket.decode(WatchPacket.encode(31 or 64))!!
+        assertEquals(true, noLock.gpsFitted && !noLock.gpsFix)               // "GPS not locked"
+        val locked = WatchPacket.decode(WatchPacket.encode(31 or 64 or 128))!!
+        assertEquals(true, locked.gpsFitted && locked.gpsFix)
+    }
+
+    @Test
     fun badPackets() {
         assertNull(WatchPacket.decode(byteArrayOf(1, 2, 3)))
         assertNull(WatchPacket.decode(golden.copyOf().also { it[0] = 2 }))

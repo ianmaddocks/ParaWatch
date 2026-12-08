@@ -5,6 +5,7 @@ struct WatchPacket: Equatable {
     var seq: UInt8
     var batteryPct: Int
     var baroOk, aglOk, flying, windOk, speedOk: Bool
+    var gpsFitted, gpsFix: Bool     // a GPS module is fitted / has a fix; fitted without a fix is "GPS not locked"
     var aglM: Double
     var climbMs: Double
     var flightTimeS: Int
@@ -49,6 +50,8 @@ struct WatchPacket: Equatable {
         flying = b[1] & 4 != 0
         windOk = b[1] & 8 != 0
         speedOk = b[1] & 16 != 0
+        gpsFitted = b[1] & 64 != 0
+        gpsFix = b[1] & 128 != 0
         seq = b[2]
         batteryPct = Int(b[3])
         aglM = i16(4) / 10

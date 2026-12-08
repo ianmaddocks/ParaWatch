@@ -73,9 +73,17 @@ class VarioLink(
     }
 
     /** Vario firmware v1.22.0 or later has the volume: older firmware simply has none. */
+    /** The watch's time to the vario (command 3: UTC seconds, 4 bytes, little-endian), as the last of the first requests. */
+    private fun sendTime(g: BluetoothGatt) {
+        val c = command ?: return
+        val t = (System.currentTimeMillis() / 1000).toInt()
+        val b = byteArrayOf(3, t.toByte(), (t shr 8).toByte(), (t shr 16).toByte(), (t shr 24).toByte())
+        g.writeCharacteristic(c, b, BluetoothGattCharacteristic.WRITE_TYPE_DEFAULT)
+    }
+
     private fun subscribeVolume(g: BluetoothGatt) {
-        val c = g.getService(SERVICE)?.getCharacteristic(VOLUME) ?: return
-        val cccd = c.getDescriptor(CCCD) ?: return
+        val c = g.getService(SERVICE)?.getCharacteristic(VOLUME) ?: return sendTime(g)
+        val cccd = c.getDescriptor(CCCD) ?: return sendTime(g)
         g.setCharacteristicNotification(c, true)
         g.writeDescriptor(cccd, BluetoothGattDescriptor.ENABLE_NOTIFICATION_VALUE)
     }
@@ -214,6 +222,7 @@ class VarioLink(
             if (g !== gatt || status != BluetoothGatt.GATT_SUCCESS) return
             if (c.uuid == VOLUME) {
                 value.firstOrNull()?.let { onVolume(it.toInt() and 0xff) }
+                sendTime(g)
                 return
             }
             if (c.uuid != DEVICE_NAME) return

@@ -20,6 +20,8 @@ data class WatchPacket(
     val trackDeg: Double,
     val varioMode: Int,          // 0 off, 1 auto, 2 on
     val lzBearingDeg: Double? = null,   // to the landing zone; null if the vario cannot say
+    val gpsFitted: Boolean = false,     // a GPS module is fitted ...
+    val gpsFix: Boolean = false,        // ... and has a fix; fitted without a fix is "GPS not locked"
 ) {
     companion object {
         const val SIZE = 20
@@ -40,6 +42,7 @@ data class WatchPacket(
                 groundSpeedMs = u16(14) / 100.0, trackDeg = u16(16).toDouble(),
                 varioMode = u8(18),
                 lzBearingDeg = if (f and 32 != 0) u8(19) * 2.0 else null,
+                gpsFitted = f and 64 != 0, gpsFix = f and 128 != 0,
             )
         }
 

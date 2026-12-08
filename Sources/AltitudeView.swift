@@ -28,16 +28,23 @@ struct AltitudeView: View {
         return String(format: "%.0f", model.useFeet ? p.aglM / 0.3048 : p.aglM)
     }
 
+    /// The vario has a GPS module that has no position yet.
+    private var gpsNotLocked: Bool {
+        guard let p = model.packet else { return false }
+        return p.gpsFitted && !p.gpsFix
+    }
+
     private var footer: String {
         if model.demoRunning { return "DEMO - not real" }
         if !model.fresh { return link.status == "Connected" ? "No data" : link.status }
         if !workout.running { return "No session" }
+        if gpsNotLocked { return "GPS not locked" }
         if model.armed { return "ALERT ARMED" }
         return model.hapticsOn ? "Connected" : "Haptics off"
     }
 
     private var footerColour: Color {
-        if model.demoRunning || !model.fresh || !workout.running || !model.hapticsOn { return .orange }
+        if model.demoRunning || !model.fresh || !workout.running || gpsNotLocked || !model.hapticsOn { return .orange }
         return model.armed ? .yellow : .secondary
     }
 }
